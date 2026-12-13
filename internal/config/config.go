@@ -12,8 +12,6 @@ import (
 //	-X cloud-storage-exp/internal/config.Version=v1.2.3
 var Version = "dev"
 
-const defaultMaxUpload = 32 << 20 // 32 MiB
-
 // Config is the runtime configuration for the file server.
 type Config struct {
 	Addr       string
