@@ -1,0 +1,226 @@
+openapi: 3.0.3
+info:
+  title: cloud-storage-exp
+  version: 0.1.0
+  description: |
+    Store a file and read it back.
+
+    The process listens on `ADDR` (default `:8080`) and writes objects under
+    `STORAGE_DIR` (default `data`). Uploads larger than `MAX_UPLOAD_BYTES`
+    (default 32 MiB) are rejected.
+
+    Import this file in Bruno, or open the `bruno/` folder as a collection.
+servers:
+  - url: http://localhost:8080
+    description: Local default (`ADDR=:8080`)
+tags:
+  - name: Files
+    description: Upload and download stored objects.
+  - name: System
+    description: Process health and build version.
+paths:
+  /upload-file:
+    post:
+      operationId: uploadFile
+      tags: [Files]
+      summary: Upload a file
+      description: |
+        Stores the multipart field `file`, replacing any object with the same
+        base name. The stored name is the file's base name: non-empty, at most
+        255 printable characters, with no path separators, no leading dot, and
+        no `..`.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: File to store. The filename becomes the object name.
+            encoding:
+              file:
+                contentType: application/octet-stream
+      responses:
+        "201":
+          description: File stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoredFile"
+              example:
+                name: hello.txt
+                size: 13
+        "400":
+          description: Missing file field, malformed multipart body, or invalid file name.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                missing:
+                  value:
+                    error: file field is required
+                invalidName:
+                  value:
+                    error: invalid file name
+        "413":
+          description: Upload exceeds `MAX_UPLOAD_BYTES`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: file is too large
+        "500":
+          description: The file could not be stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: could not store file
+  /download-file:
+    get:
+      operationId: downloadFile
+      tags: [Files]
+      summary: Download a file
+      description: Streams the object named by the `name` query parameter.
+      parameters:
+        - $ref: "#/components/parameters/fileName"
+      responses:
+        "200":
+          description: File bytes. `Content-Type` is sniffed from the contents.
+          headers:
+            Content-Disposition:
+              description: Attachment filename.
+              schema:
+                type: string
+              example: attachment; filename="hello.txt"
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: The name is empty or not a safe base name.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: invalid file name
+        "404":
+          description: No object with that name.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: file not found
+        "500":
+          description: The file could not be opened.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: could not open file
+  /health:
+    get:
+      operationId: health
+      tags: [System]
+      summary: Health
+      description: Reports that the process is serving requests.
+      responses:
+        "200":
+          description: The process is up.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+              example:
+                status: ok
+  /Heath:
+    get:
+      operationId: healthAlias
+      tags: [System]
+      summary: Health alias
+      description: Same handler as `GET /health`.
+      responses:
+        "200":
+          description: The process is up.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+              example:
+                status: ok
+  /version:
+    get:
+      operationId: version
+      tags: [System]
+      summary: Build version
+      description: |
+        Reports the build version set with
+        `-X cloud-storage-exp/internal/config.Version=...`.
+        Unset builds report `dev`.
+      responses:
+        "200":
+          description: Build version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Version"
+              example:
+                version: dev
+components:
+  parameters:
+    fileName:
+      name: name
+      in: query
+      required: true
+      description: Stored base name returned by upload.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+        example: hello.txt
+  schemas:
+    StoredFile:
+      type: object
+      required: [name, size]
+      properties:
+        name:
+          type: string
+          description: Base name written to the store.
+          example: hello.txt
+        size:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Bytes written.
+          example: 13
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+    Version:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: string
+          example: dev
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
