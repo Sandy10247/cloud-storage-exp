@@ -1,0 +1,21 @@
+meta {
+  name: Download file
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{BASE_URL}}/download-file
+  body: none
+  auth: none
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
+
+docs {
+  Streams the object named by "name". 404 if it is missing.
+  400 if the name is empty, a path, or otherwise unsafe.
+}

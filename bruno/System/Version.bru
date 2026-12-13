@@ -1,0 +1,20 @@
+meta {
+  name: Version
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{BASE_URL}}/version
+  body: none
+  auth: none
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
+
+docs {
+  Returns {"version":"..."} from the build. Unset builds report "dev".
+}
