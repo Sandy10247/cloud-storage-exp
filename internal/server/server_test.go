@@ -96,6 +96,26 @@ func TestAPI(t *testing.T) {
 		t.Fatalf("version = %d %s", rec.Code, rec.Body.String())
 	}
 
+	var big bytes.Buffer
+	bigForm := multipart.NewWriter(&big)
+	bigPart, err := bigForm.CreateFormFile("file", "big.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bigPart.Write(bytes.Repeat([]byte("x"), 2<<20)); err != nil {
+		t.Fatal(err)
+	}
+	if err := bigForm.Close(); err != nil {
+		t.Fatal(err)
+	}
+	over := httptest.NewRequest(http.MethodPost, "/upload-file", &big)
+	over.Header.Set("Content-Type", bigForm.FormDataContentType())
+	rec = httptest.NewRecorder()
+	api.ServeHTTP(rec, over)
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("oversize status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+
 	wrong := httptest.NewRequest(http.MethodGet, "/upload-file", nil)
 	rec = httptest.NewRecorder()
 	api.ServeHTTP(rec, wrong)

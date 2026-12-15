@@ -29,7 +29,15 @@ func (h *Handler) maxUpload() int64 {
 	if h.MaxUpload > 0 {
 		return h.MaxUpload
 	}
-	return 32 << 20
+	return 32 << 20 // 32MB
+}
+
+// LimitBody caps the request body at the configured upload size.
+func (h *Handler) LimitBody(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, h.maxUpload())
+		next.ServeHTTP(w, r)
+	})
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

@@ -10,7 +10,6 @@ import (
 
 // Upload stores the multipart field "file".
 func (h *Handler) Upload(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, h.maxUpload())
 	if err := r.ParseMultipartForm(h.maxUpload()); err != nil {
 		if tooLarge(err) {
 			writeError(w, http.StatusRequestEntityTooLarge, "file is too large")

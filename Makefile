@@ -1,4 +1,4 @@
-# cloud-storage-exp — common Go tasks
+# cloud-storage-exp — common Go and Docker tasks
 # Run `make` or `make help` to list targets.
 
 SHELL       := /bin/sh
@@ -23,6 +23,10 @@ COVER    := coverage.out
 VERSION  ?= dev
 LDFLAGS  := -s -w -X cloud-storage-exp/internal/config.Version=$(VERSION)
 
+IMAGE       := $(APP)
+TAG         ?= $(VERSION)
+DOCKER_PORT ?= 8080
+
 # darwin/amd64 darwin/arm64 linux/amd64 linux/arm64 windows/amd64
 PLATFORMS := \
 	darwin/amd64 \
@@ -46,13 +50,14 @@ CYAN   := \033[36m
 	test race cover bench \
 	fmt fmt-check vet lint check \
 	tidy download verify vendor generate \
-	clean env
+	clean env \
+	docker-build docker-run docker-stop docker-logs docker-clean
 
 ##@ General
 
 help: ## Show this help
 	@printf "\n$(BOLD)$(CYAN)$(APP)$(RESET)\n"
-	@printf "$(DIM)Common Go tasks$(RESET)\n"
+	@printf "$(DIM)Common Go and Docker tasks$(RESET)\n"
 	@printf "\nUsage: make $(CYAN)<target>$(RESET)\n"
 	@awk 'BEGIN {FS = ":.*##"} \
 		/^##@/ { printf "\n$(BOLD)$(MAGENTA)%s$(RESET)\n", substr($$0, 5) } \
@@ -183,6 +188,37 @@ generate: ## Run go generate
 	@printf "  $(CYAN)→$(RESET) go generate $(PKG)\n"
 	@go generate $(PKG)
 	@printf "  $(GREEN)✓$(RESET) generate\n"
+
+##@ Docker
+
+docker-build: ## Build the scratch image
+	@printf "  $(CYAN)→$(RESET) docker build $(BOLD)$(IMAGE):$(TAG)$(RESET)\n"
+	@docker build --build-arg VERSION=$(VERSION) -t $(IMAGE):$(TAG) .
+	@printf "  $(GREEN)✓$(RESET) $(IMAGE):$(TAG)\n"
+
+docker-run: ## Run the container in the background
+	@printf "  $(CYAN)→$(RESET) docker run $(BOLD)$(APP)$(RESET) on port $(DOCKER_PORT)\n"
+	@docker rm -f $(APP) >/dev/null 2>&1 || true
+	@docker run -d --name $(APP) \
+		-p $(DOCKER_PORT):8080 \
+		-v $(APP)-data:/data \
+		$(IMAGE):$(TAG)
+	@printf "  $(GREEN)✓$(RESET) http://localhost:$(DOCKER_PORT)\n"
+
+docker-stop: ## Stop and remove the container
+	@printf "  $(CYAN)→$(RESET) docker rm $(BOLD)$(APP)$(RESET)\n"
+	@docker rm -f $(APP)
+	@printf "  $(GREEN)✓$(RESET) stopped\n"
+
+docker-logs: ## Follow container logs
+	@docker logs -f $(APP)
+
+docker-clean: ## Remove the image and its data volume
+	@printf "  $(CYAN)→$(RESET) removing $(BOLD)$(IMAGE):$(TAG)$(RESET) and volume $(APP)-data\n"
+	@docker rm -f $(APP) >/dev/null 2>&1 || true
+	@docker rmi $(IMAGE):$(TAG)
+	@docker volume rm $(APP)-data >/dev/null 2>&1 || true
+	@printf "  $(GREEN)✓$(RESET) cleaned\n"
 
 ##@ Housekeeping
 

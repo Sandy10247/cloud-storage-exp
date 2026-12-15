@@ -1,0 +1,8 @@
+.git
+.env
+data
+build
+coverage.*
+*.out
+*.coverprofile
+profile.cov
