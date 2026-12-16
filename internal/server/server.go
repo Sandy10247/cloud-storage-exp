@@ -19,7 +19,7 @@ func New(cfg config.Config, store *storage.Disk, log *slog.Logger) *http.Server 
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       2 * time.Minute,
 		IdleTimeout:       time.Minute,
-		MaxHeaderBytes:    1 << 20,
+		MaxHeaderBytes:    1 << 20, // 1 MiB
 	}
 }
 
@@ -36,8 +36,8 @@ func Routes(cfg config.Config, store *storage.Disk, log *slog.Logger) http.Handl
 	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /upload-file", h.Upload)
-	mux.HandleFunc("GET /download-file", h.Download)
+	mux.Handle("POST /upload-file", h.LimitBody(http.HandlerFunc(h.Upload)))
+	mux.Handle("GET /download-file", h.LimitBody(http.HandlerFunc(h.Download)))
 	mux.HandleFunc("GET /health", h.Health)
 	mux.HandleFunc("GET /Heath", h.Health)
 	mux.HandleFunc("GET /version", h.Version)
