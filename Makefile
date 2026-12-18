@@ -49,7 +49,7 @@ CYAN   := \033[36m
 .PHONY: help all run build install dist \
 	test race cover bench \
 	fmt fmt-check vet lint check \
-	tidy download verify vendor generate \
+	tidy upgrade download verify vendor generate \
 	clean env \
 	docker-build docker-run docker-stop docker-logs docker-clean
 
@@ -168,6 +168,16 @@ tidy: ## Add missing and remove unused module requirements
 	@printf "  $(CYAN)→$(RESET) go mod tidy\n"
 	@go mod tidy
 	@printf "  $(GREEN)✓$(RESET) tidy\n"
+
+upgrade: ## Upgrade Go version and module dependencies, then build
+	@printf "  $(CYAN)→$(RESET) go get -u ./...\n"
+	@go get -u ./...
+	@printf "  $(CYAN)→$(RESET) go get go@latest\n"
+	@go get go@latest
+	@printf "  $(CYAN)→$(RESET) go mod tidy\n"
+	@go mod tidy
+	@printf "  $(CYAN)→$(RESET) verify build\n"
+	@$(MAKE) build
 
 download: ## Download modules to the local cache
 	@printf "  $(CYAN)→$(RESET) go mod download\n"
