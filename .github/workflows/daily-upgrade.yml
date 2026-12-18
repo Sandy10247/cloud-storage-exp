@@ -1,0 +1,111 @@
+name: Daily dependency upgrade
+
+on:
+  schedule:
+    - cron: '41 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: daily-upgrade
+  cancel-in-progress: false
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Upgrade dependencies
+        run: make upgrade
+
+      - name: Test
+        run: make test
+
+      - name: Check for module changes
+        id: diff
+        run: |
+          if git diff --quiet && git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No dependency changes; skipping PR."
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          unexpected=$(
+            { git diff --name-only; git diff --cached --name-only; } \
+            | sort -u \
+            | grep -v -E '^go\.mod$|^go\.sum$' \
+            || true
+          )
+          if [ -n "$unexpected" ]; then
+            echo "Unexpected changes after upgrade (expected only go.mod/go.sum):" >&2
+            echo "$unexpected" >&2
+            exit 1
+          fi
+
+      - name: Create branch, commit, and open PR
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          DATE="$(date -u +%Y-%m-%d)"
+          BRANCH="chore/deps-upgrade-${DATE}"
+          BASE="${{ github.event.repository.default_branch }}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          git add go.mod
+          if [ -f go.sum ]; then
+            git add go.sum
+          fi
+
+          git checkout -B "$BRANCH"
+          git commit -m "$(cat <<EOF
+          chore: daily dependency upgrade
+
+          Automated upgrade via make upgrade (${DATE} UTC).
+          EOF
+          )"
+
+          git push --force-with-lease origin "HEAD:${BRANCH}"
+
+          if gh pr view "$BRANCH" --json number >/dev/null 2>&1; then
+            echo "PR already open for ${BRANCH}; branch updated."
+            gh pr view "$BRANCH"
+            exit 0
+          fi
+
+          BODY="$(cat <<EOF
+          ## Summary
+          Daily automated dependency and Go toolchain upgrade.
+
+          ## CI
+          - \`make upgrade\`
+          - \`make test\`
+
+          ## Diff
+          \`\`\`
+          $(git show --stat --oneline HEAD)
+          \`\`\`
+          EOF
+          )"
+
+          gh pr create \
+            --base "$BASE" \
+            --head "$BRANCH" \
+            --title "chore: daily dependency upgrade (${DATE})" \
+            --body "$BODY"
