@@ -1,28 +1,12 @@
 # cloud-storage-exp
 
-Stdlib Go HTTP server that stores and returns files on local disk.
-Module path: `cloud-storage-exp`. No third-party dependencies.
+Read [README.md](README.md) first for project layout, repo details, required env vars, the public API, and run/verify commands.
 
-## Layout
-
-- `cmd/server` — process entry, signal shutdown
-- `internal/config` — `ADDR`, `STORAGE_DIR`, `MAX_UPLOAD_BYTES`; build version via ldflags
-- `internal/server` — route table and request log
-- `internal/handler` — HTTP status and JSON errors
-- `internal/storage` — flat directory store; the only package that touches the filesystem
-- `api/openapi.yaml` and `bruno/` — the public contract
-
-## Run and verify
-
-```sh
-make run      # needs .env: ADDR, STORAGE_DIR, MAX_UPLOAD_BYTES
-make check    # gofmt -l, go vet, go test
-make test
-```
+## Rules
 
 Do not add a framework, router, or logging library. Keep the module on the standard library.
 
-`config.Load` returns an error when any of those three variables is empty. Do not invent in-code defaults. The container sets them in the Dockerfile; local runs get them from `.env` through the Makefile.
+`config.Load` returns an error when any of `ADDR`, `STORAGE_DIR`, or `MAX_UPLOAD_BYTES` is empty. Do not invent in-code defaults. The container sets them in the Dockerfile; local runs get them from `.env` through the Makefile.
 
 Set the version with `-X cloud-storage-exp/internal/config.Version=...` (see the Makefile `LDFLAGS`). Leave the `Version` variable in `config.go` as `dev`.
 
