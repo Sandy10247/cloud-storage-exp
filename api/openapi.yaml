@@ -5,14 +5,15 @@ info:
   description: |
     Store a file and read it back.
 
-    The process listens on `ADDR` (default `:8080`) and writes objects under
-    `STORAGE_DIR` (default `data`). Uploads larger than `MAX_UPLOAD_BYTES`
-    (default 32 MiB) are rejected.
+    The process requires `ADDR`, `STORAGE_DIR`, and `MAX_UPLOAD_BYTES`.
+    Local example values are `ADDR=:8080`, `STORAGE_DIR=data`, and
+    `MAX_UPLOAD_BYTES=33554432` (32 MiB). Uploads larger than
+    `MAX_UPLOAD_BYTES` are rejected.
 
     Import this file in Bruno, or open the `bruno/` folder as a collection.
 servers:
   - url: http://localhost:8080
-    description: Local default (`ADDR=:8080`)
+    description: Local example (`ADDR=:8080`)
 tags:
   - name: Files
     description: Upload and download stored objects.

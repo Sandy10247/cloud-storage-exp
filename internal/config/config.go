@@ -20,10 +20,12 @@ type Config struct {
 	MaxUpload  int64
 }
 
-// Load reads configuration from the environment and fills defaults.
+// Load reads configuration from the environment.
+// ADDR, STORAGE_DIR, and MAX_UPLOAD_BYTES are required.
 func Load() (Config, error) {
 
-	// read environment variables, when empty return error n default values
+	// read environment variables; empty values are errors
+
 	addr := os.Getenv("ADDR")
 	if addr == "" {
 		return Config{}, fmt.Errorf("ADDR is not set")
